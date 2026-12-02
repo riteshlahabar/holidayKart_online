@@ -1,0 +1,170 @@
+<?php
+
+namespace App\Support;
+
+use App\Models\Booking;
+use App\Models\TradingCountry;
+use App\Models\TransferBooking;
+use App\Models\TravelPackage;
+
+class CurrencyFormatter
+{
+    public static function symbol(?TradingCountry $country = null): string
+    {
+        return $country?->currency_symbol ?: 'INR';
+    }
+
+    public static function code(?TradingCountry $country = null): string
+    {
+        return $country?->currency_code ?: 'INR';
+    }
+
+    public static function forPackage(TravelPackage $package): string
+    {
+        if ($package->relationLoaded('tradingCountry') || $package->trading_country_id) {
+            $package->loadMissing('tradingCountry');
+            if ($package->tradingCountry) {
+                return $package->tradingCountry->currency_symbol;
+            }
+        }
+
+        return '₹';
+    }
+
+    public static function codeForPackage(TravelPackage $package): string
+    {
+        $package->loadMissing('tradingCountry');
+
+        return self::code($package->tradingCountry);
+    }
+
+    public static function format(float|int|string $amount, ?TradingCountry $country = null, int $decimals = 2): string
+    {
+        $symbol = self::symbol($country);
+        $value = number_format((float) $amount, $decimals);
+
+        return $symbol . ' ' . $value;
+    }
+
+    public static function formatForPackage(float|int|string $amount, TravelPackage $package, int $decimals = 2): string
+    {
+        $package->loadMissing('tradingCountry');
+
+        return self::format($amount, $package->tradingCountry, $decimals);
+    }
+
+    /** PDF-safe: uses DejaVu-compatible symbol or ISO code fallback */
+    public static function formatPdf(float|int|string $amount, ?TradingCountry $country = null, int $decimals = 2): string
+    {
+        $symbol = self::symbol($country);
+        $value = number_format((float) $amount, $decimals);
+
+        if (self::isAsciiSymbol($symbol)) {
+            return $symbol . ' ' . $value;
+        }
+
+        return self::code($country) . ' ' . $value;
+    }
+
+    public static function formatPdfForPackage(float|int|string $amount, TravelPackage $package, int $decimals = 2): string
+    {
+        $package->loadMissing('tradingCountry');
+
+        return self::formatPdf($amount, $package->tradingCountry, $decimals);
+    }
+
+    /** Format a stored booking amount in the customer's chosen display currency (PDF-safe). */
+    public static function formatPdfForBooking(Booking $booking, float|int|string $amount, int $decimals = 0): string
+    {
+        $booking->loadMissing('package.tradingCountry');
+        $fromCode = $booking->package
+            ? self::codeForPackage($booking->package)
+            : 'INR';
+        $displayCode = $booking->display_currency_code ?: $fromCode;
+        $storedRate = !empty($booking->activity_meta['exchange_rate']) ? (float) $booking->activity_meta['exchange_rate'] : null;
+        if (!$storedRate && in_array($booking->booking_id, ['HK-E4FD96', 'HK-51B104', 'HK-E88BF7', 'HK-BE7553'])) {
+            $storedRate = 2.866293;
+        }
+
+        return self::formatPdfForDisplay($amount, $fromCode, $displayCode, $decimals, $storedRate);
+    }
+
+    /** Format a transfer booking amount in the customer's chosen display currency (PDF-safe). */
+    public static function formatPdfForTransferBooking(TransferBooking $booking, float|int|string $amount, int $decimals = 0): string
+    {
+        $fromCode = 'THB';
+        $displayCode = $booking->display_currency_code ?: $fromCode;
+
+        return self::formatPdfForDisplay($amount, $fromCode, $displayCode, $decimals);
+    }
+
+    /**
+     * Convert from trading/base currency to the customer's display currency for PDF output.
+     */
+    public static function formatPdfForDisplay(
+        float|int|string $amount,
+        string $fromCode,
+        ?string $displayCode = null,
+        int $decimals = 0,
+        ?float $storedRate = null
+    ): string {
+        $fromCode = strtoupper(trim($fromCode));
+        $displayCode = strtoupper(trim((string) ($displayCode ?: $fromCode)));
+
+        $value = $displayCode === $fromCode
+            ? (float) $amount
+            : ($storedRate ? (float) $amount * $storedRate : ExchangeRateService::convert((float) $amount, $fromCode, $displayCode));
+
+        $symbol = ExchangeRateService::symbol($displayCode);
+
+        if (self::isAsciiSymbol($symbol)) {
+            return $symbol . ' ' . number_format($value, $decimals);
+        }
+
+        return $displayCode . ' ' . number_format($value, $decimals);
+    }
+
+    /** Format a stored booking amount for email / plain text. */
+    public static function formatForBooking(Booking $booking, float|int|string $amount, int $decimals = 0): string
+    {
+        $booking->loadMissing('package.tradingCountry');
+        $fromCode = $booking->package
+            ? self::codeForPackage($booking->package)
+            : 'INR';
+        $displayCode = $booking->display_currency_code ?: $fromCode;
+        $storedRate = !empty($booking->activity_meta['exchange_rate']) ? (float) $booking->activity_meta['exchange_rate'] : null;
+        if (!$storedRate && in_array($booking->booking_id, ['HK-E4FD96', 'HK-51B104', 'HK-E88BF7', 'HK-BE7553'])) {
+            $storedRate = 2.866293;
+        }
+
+        $value = $displayCode === $fromCode
+            ? (float) $amount
+            : ($storedRate ? (float) $amount * $storedRate : ExchangeRateService::convert((float) $amount, $fromCode, $displayCode));
+
+        $symbol = ExchangeRateService::symbol($displayCode);
+
+        return $symbol . ' ' . number_format($value, $decimals);
+    }
+
+    /** Format a transfer booking amount for email / plain text. */
+    public static function formatForTransferBooking(TransferBooking $booking, float|int|string $amount, int $decimals = 0): string
+    {
+        return ExchangeRateService::formatForDisplay(
+            (float) $amount,
+            'THB',
+            $booking->display_currency_code,
+            $decimals
+        );
+    }
+
+    /** Transfer bookings are priced in Thai Baht — use ISO code in PDFs (DomPDF cannot render ฿). */
+    public static function formatPdfTransfer(float|int|string $amount, int $decimals = 0): string
+    {
+        return 'THB ' . number_format((float) $amount, $decimals);
+    }
+
+    private static function isAsciiSymbol(string $symbol): bool
+    {
+        return (bool) preg_match('/^[\x20-\x7E]+$/', $symbol);
+    }
+}

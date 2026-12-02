@@ -1,0 +1,38 @@
+<?php
+
+namespace App\Http\Controllers\Customer;
+
+use App\Http\Controllers\Controller;
+use App\Models\Booking;
+use App\Models\TransferBooking;
+use Illuminate\Support\Facades\Auth;
+
+class BookingController extends Controller
+{
+    public function index()
+    {
+        $customer = Auth::guard('customer')->user();
+
+        $packageBookings = Booking::with('package')
+            ->where(function ($q) use ($customer) {
+                $q->where('customer_id', $customer->id)
+                    ->orWhere(function ($q2) use ($customer) {
+                        $q2->whereNull('customer_id')->where('email', $customer->email);
+                    });
+            })
+            ->latest()
+            ->get();
+
+        $transferBookings = TransferBooking::with(['pickupSpot', 'dropoffSpot', 'transferRoute'])
+            ->where(function ($q) use ($customer) {
+                $q->where('customer_id', $customer->id)
+                    ->orWhere(function ($q2) use ($customer) {
+                        $q2->whereNull('customer_id')->where('customer_email', $customer->email);
+                    });
+            })
+            ->latest()
+            ->get();
+
+        return view('frontend.user.bookings', compact('customer', 'packageBookings', 'transferBookings'));
+    }
+}

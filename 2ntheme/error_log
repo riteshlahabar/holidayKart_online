@@ -1,0 +1,21 @@
+[20-May-2026 09:00:17 UTC] PHP Fatal error:  Uncaught RuntimeException: Composer detected issues in your platform: Your Composer dependencies require a PHP version ">= 8.4.0". You are running 8.3.30. in /home/turnkeyi/public_html/holiday.turnkeyinfotech.live/vendor/composer/platform_check.php:22
+Stack trace:
+#0 /home/turnkeyi/public_html/holiday.turnkeyinfotech.live/vendor/composer/autoload_real.php(25): require()
+#1 /home/turnkeyi/public_html/holiday.turnkeyinfotech.live/vendor/autoload.php(22): ComposerAutoloaderInit36793882908b6cbdd344b5a4840231db::getLoader()
+#2 /home/turnkeyi/public_html/holiday.turnkeyinfotech.live/artisan(10): require('/home/turnkeyi/...')
+#3 {main}
+  thrown in /home/turnkeyi/public_html/holiday.turnkeyinfotech.live/vendor/composer/platform_check.php on line 22
+[20-May-2026 11:31:10 UTC] PHP Fatal error:  Uncaught RuntimeException: Composer detected issues in your platform: Your Composer dependencies require a PHP version ">= 8.4.0". You are running 8.3.30. in /home/turnkeyi/public_html/holiday.turnkeyinfotech.live/vendor/composer/platform_check.php:22
+Stack trace:
+#0 /home/turnkeyi/public_html/holiday.turnkeyinfotech.live/vendor/composer/autoload_real.php(25): require()
+#1 /home/turnkeyi/public_html/holiday.turnkeyinfotech.live/vendor/autoload.php(22): ComposerAutoloaderInit36793882908b6cbdd344b5a4840231db::getLoader()
+#2 /home/turnkeyi/public_html/holiday.turnkeyinfotech.live/artisan(10): require('/home/turnkeyi/...')
+#3 {main}
+  thrown in /home/turnkeyi/public_html/holiday.turnkeyinfotech.live/vendor/composer/platform_check.php on line 22
+[22-May-2026 09:08:47 UTC] PHP Fatal error:  Uncaught RuntimeException: Composer detected issues in your platform: Your Composer dependencies require a PHP version ">= 8.4.0". You are running 8.3.30. in /home/turnkeyi/public_html/holiday.turnkeyinfotech.live/vendor/composer/platform_check.php:22
+Stack trace:
+#0 /home/turnkeyi/public_html/holiday.turnkeyinfotech.live/vendor/composer/autoload_real.php(25): require()
+#1 /home/turnkeyi/public_html/holiday.turnkeyinfotech.live/vendor/autoload.php(22): ComposerAutoloaderInit36793882908b6cbdd344b5a4840231db::getLoader()
+#2 /home/turnkeyi/public_html/holiday.turnkeyinfotech.live/artisan(10): require('/home/turnkeyi/...')
+#3 {main}
+  thrown in /home/turnkeyi/public_html/holiday.turnkeyinfotech.live/vendor/composer/platform_check.php on line 22

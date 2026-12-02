@@ -1,0 +1,14 @@
+# Force PHP 8.4+ (cPanel EasyApache / LiteSpeed)
+<IfModule mime_module>
+    AddHandler application/x-httpd-ea-php84 .php .php8 .phtml
+</IfModule>
+
+# If the line above does not work, comment it out and try ONE of these instead:
+# AddHandler lsapi-php84 php
+# AddHandler application/x-httpd-php84 .php
+
+# Route all requests to Laravel's public folder (when document root is project root)
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+    RewriteRule ^(.*)$ public/$1 [L]
+</IfModule>

@@ -1,0 +1,457 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+<title>Holiday Kart | Coming Soon</title>
+
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;600;700;800&display=swap" rel="stylesheet">
+
+<style>
+
+*{
+margin:0;
+padding:0;
+box-sizing:border-box;
+font-family:Poppins,sans-serif;
+}
+
+body{
+
+height:100vh;
+overflow:hidden;
+
+background:linear-gradient(135deg,#6DD5FA,#FFFFFF,#FFE7C2);
+
+display:flex;
+justify-content:center;
+align-items:center;
+
+position:relative;
+
+}
+
+/* Animated Background */
+
+body::before{
+
+content:"";
+position:absolute;
+width:250%;
+height:250%;
+
+background:
+radial-gradient(circle,#ffffff55 1px,transparent 1px);
+
+background-size:45px 45px;
+
+animation:moveBackground 45s linear infinite;
+
+opacity:.4;
+
+}
+
+@keyframes moveBackground{
+
+from{transform:translate(0,0);}
+to{transform:translate(-300px,-300px);}
+
+}
+
+/* Clouds */
+
+.cloud{
+
+position:absolute;
+background:white;
+border-radius:100px;
+opacity:.8;
+
+}
+
+.cloud:before,
+.cloud:after{
+
+content:"";
+position:absolute;
+background:white;
+border-radius:50%;
+
+}
+
+.cloud1{
+
+width:160px;
+height:50px;
+
+top:10%;
+left:-200px;
+
+animation:cloudMove 40s linear infinite;
+
+}
+
+.cloud1:before{
+
+width:70px;
+height:70px;
+left:20px;
+top:-30px;
+
+}
+
+.cloud1:after{
+
+width:90px;
+height:90px;
+right:15px;
+top:-45px;
+
+}
+
+.cloud2{
+
+width:130px;
+height:45px;
+
+top:25%;
+left:-150px;
+
+animation:cloudMove 55s linear infinite;
+
+animation-delay:8s;
+
+}
+
+.cloud2:before{
+
+width:60px;
+height:60px;
+left:20px;
+top:-25px;
+
+}
+
+.cloud2:after{
+
+width:80px;
+height:80px;
+right:10px;
+top:-40px;
+
+}
+
+@keyframes cloudMove{
+
+from{
+
+transform:translateX(0);
+
+}
+
+to{
+
+transform:translateX(1800px);
+
+}
+
+}
+
+/* Airplane */
+
+.airplane{
+
+position:absolute;
+
+font-size:65px;
+
+top:18%;
+
+left:-120px;
+
+animation:fly 18s linear infinite;
+
+}
+
+@keyframes fly{
+
+0%{
+
+transform:translateX(0) rotate(8deg);
+
+}
+
+50%{
+
+transform:translateX(900px) translateY(-40px) rotate(-5deg);
+
+}
+
+100%{
+
+transform:translateX(1800px) rotate(8deg);
+
+}
+
+}
+
+/* Card */
+
+.card{
+
+position:relative;
+
+width:90%;
+max-width:760px;
+
+background:rgba(255,255,255,.18);
+
+backdrop-filter:blur(20px);
+
+padding:50px;
+
+border-radius:30px;
+
+text-align:center;
+
+box-shadow:0 25px 70px rgba(0,0,0,.18);
+
+border:1px solid rgba(255,255,255,.35);
+
+z-index:2;
+
+animation:float 5s ease-in-out infinite;
+
+}
+
+@keyframes float{
+
+0%,100%{
+
+transform:translateY(0);
+
+}
+
+50%{
+
+transform:translateY(-10px);
+
+}
+
+}
+
+.logo{
+
+width:260px;
+max-width:85%;
+margin-bottom:25px;
+
+animation:logoFloat 4s ease-in-out infinite;
+
+}
+
+@keyframes logoFloat{
+
+50%{
+
+transform:translateY(-6px);
+
+}
+
+}
+
+h1{
+
+font-size:52px;
+color:#0A3D8F;
+font-weight:800;
+margin-bottom:15px;
+
+}
+
+.orange{
+
+color:#F7941D;
+
+}
+
+p{
+
+font-size:18px;
+color:#444;
+line-height:32px;
+margin-bottom:35px;
+
+}
+
+/* Destination Text */
+
+.destination{
+
+font-size:32px;
+font-weight:700;
+color:#F7941D;
+
+height:45px;
+
+margin-bottom:35px;
+
+}
+
+/* Contact */
+
+.contact{
+
+display:inline-flex;
+align-items:center;
+gap:12px;
+
+padding:15px 28px;
+
+background:#0A3D8F;
+
+color:white;
+
+border-radius:60px;
+
+font-size:22px;
+font-weight:600;
+
+box-shadow:0 10px 25px rgba(0,0,0,.15);
+
+}
+
+.contact span{
+
+font-size:28px;
+
+}
+
+.footer{
+
+margin-top:35px;
+font-size:15px;
+color:#666;
+
+}
+
+@media(max-width:768px){
+
+.card{
+
+padding:35px 25px;
+
+}
+
+.logo{
+
+width:190px;
+
+}
+
+h1{
+
+font-size:34px;
+
+}
+
+.destination{
+
+font-size:24px;
+
+}
+
+.contact{
+
+font-size:18px;
+
+}
+
+}
+
+</style>
+</head>
+
+<body>
+
+<div class="cloud cloud1"></div>
+<div class="cloud cloud2"></div>
+
+<div class="airplane"><img src="/comming-soon/plan-1.png"></img></div>
+
+<div class="card">
+
+<img src="/comming-soon/logo.png" class="logo">
+
+<h1>Your Next <span class="orange">Adventure</span><br>Begins Soon!</h1>
+
+<p>
+
+Holiday Kart is preparing amazing travel experiences for you.<br>
+
+Discover Domestic Tours, International Holidays, Honeymoon Packages,
+Family Vacations, Group Tours and Customized Trips.
+
+</p>
+
+<div class="destination" id="destination"></div>
+
+<div class="contact">
+
+<span>📞</span>
+
++91 79766 92033
+
+</div>
+
+<div class="footer">
+
+© 2026 Holiday Kart • Explore More • Travel Better
+
+</div>
+
+</div>
+
+<script>
+
+const places=[
+
+"Bangkok",
+
+"Chiang Mai",
+
+"Hat Yai",
+
+"Phuket",
+
+"Lop Buri",
+
+"Chon Buri",
+
+"Khon Kaen",
+
+"Khon Kaen"
+
+];
+
+let i=0;
+
+function changePlace(){
+
+document.getElementById("destination").innerHTML=places[i];
+
+i++;
+
+if(i>=places.length)i=0;
+
+}
+
+changePlace();
+
+setInterval(changePlace,2500);
+
+</script>
+
+</body>
+</html>

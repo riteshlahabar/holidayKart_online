@@ -1,0 +1,61 @@
+@extends('layouts.admin')
+
+@section('title', 'Inquiries')
+@section('page-title', 'Manage Customer Inquiries')
+
+@section('content')
+<div class="card card-custom">
+    <div class="card-header">
+        <span>All Inquiries</span>
+    </div>
+    <div class="card-body p-0">
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+                <thead class="table-light">
+                    <tr>
+                        <th class="ps-4">Date</th>
+                        <th>Name</th>
+                        <th>Email</th>
+                        <th>Phone</th>
+                        <th>Subject</th>
+                        <th>Status</th>
+                        <th class="text-end pe-4">Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @forelse($inquiries as $inquiry)
+                        <tr class="{{ $inquiry->status === 'unread' ? 'table-warning-subtle' : '' }}">
+                            <td class="ps-4 text-muted small">{{ $inquiry->created_at->format('d M Y, h:i A') }}</td>
+                            <td class="fw-semibold">{{ $inquiry->name }}</td>
+                            <td>{{ $inquiry->email }}</td>
+                            <td>{{ $inquiry->phone ?? 'N/A' }}</td>
+                            <td>{{ $inquiry->subject ?? 'General Enquiry' }}</td>
+                            <td>
+                                <span class="badge py-1.5 px-3 rounded-pill {{ $inquiry->status === 'unread' ? 'bg-danger-subtle text-danger' : 'bg-success-subtle text-success' }}">
+                                    {{ ucfirst($inquiry->status) }}
+                                </span>
+                            </td>
+                            <td class="text-end pe-4">
+                                <a href="{{ route('admin.inquiries.show', $inquiry->id) }}" class="btn btn-outline-secondary btn-sm rounded-circle" title="Read Inquiry">
+                                    <i class="bi bi-envelope-open"></i>
+                                </a>
+                            </td>
+                        </tr>
+                    @empty
+                        <tr>
+                            <td colspan="7" class="text-center py-5 text-muted">
+                                <i class="bi bi-chat-left-dots fs-1 d-block mb-2"></i>
+                                No customer inquiries found.
+                            </td>
+                        </tr>
+                    @endforelse
+                </tbody>
+            </table>
+        </div>
+        
+        <div class="p-3">
+            {{ $inquiries->links() }}
+        </div>
+    </div>
+</div>
+@endsection
