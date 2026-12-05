@@ -315,28 +315,81 @@
     });
   }
 
-  function filteredTransfers(day, city) {
-    var filter = state.transferFilter[day] || 'arrival';
+  /**
+   * Default transfer type for a day: the final day is the trip departure,
+   * every other day starts on arrivals.
+   */
+  function defaultTransferFilter(day) {
+    return day > 1 && day === state.days ? 'departure' : 'arrival';
+  }
+
+  function currentTransferFilter(day) {
+    return state.transferFilter[day] || defaultTransferFilter(day);
+  }
+
+  /**
+   * City the guest is leaving on this day. On a travel day (city changes
+   * from the previous day) this is the previous day's city; otherwise it is
+   * the day's own city.
+   */
+  function dayFromCity(day, city) {
+    var prev = day > 1 ? (state.dayCities[day - 1] || '').trim() : '';
+    if (prev && cityNeedle(prev) !== cityNeedle(city)) return prev;
+    return city;
+  }
+
+  /**
+   * Does one end of a route belong to the given city? Uses the transfer
+   * spot's city when it is set, and only falls back to the spot label when
+   * the spot has no city.
+   */
+  function routeEndInCity(spotCity, spotLabel, city) {
     var q = cityNeedle(city);
-    var byCategory = cfg.transfers.filter(function (t) {
-      if (filter === 'all') return true;
-      if (filter === 'arrival') return t.category === 'arrival';
-      if (filter === 'departure') return t.category === 'departure';
-      if (filter === 'intercity') return t.category === 'intercity';
-      return true;
-    });
+    if (!q) return true;
+    var c = cityNeedle(spotCity);
+    if (c) return c === q;
+    return textHasCity(spotLabel, q);
+  }
 
-    if (!q) return byCategory;
+  function pickupInCity(t, city) {
+    return routeEndInCity(t.pickup_city, t.pickup_label, city);
+  }
 
-    return byCategory.filter(function (t) {
-      return (
-        textHasCity(t.pickup_city, q) ||
-        textHasCity(t.dropoff_city, q) ||
-        textHasCity(t.pickup_label, q) ||
-        textHasCity(t.dropoff_label, q) ||
-        textHasCity(t.title, q) ||
-        textHasCity(t.path, q)
-      );
+  function dropoffInCity(t, city) {
+    return routeEndInCity(t.dropoff_city, t.dropoff_label, city);
+  }
+
+  function filteredTransfers(day, city) {
+    var filter = currentTransferFilter(day);
+    var toCity = (city || '').trim();
+    var fromCity = dayFromCity(day, toCity);
+    var isTravelDay = cityNeedle(fromCity) !== cityNeedle(toCity);
+
+    function matchesDeparture(t) {
+      // Leaving a city: pickup must be in the city being left.
+      return t.category === 'departure' && pickupInCity(t, fromCity);
+    }
+    function matchesArrival(t) {
+      // Arriving in a city: drop-off must be in the new city.
+      return t.category === 'arrival' && dropoffInCity(t, toCity);
+    }
+    function matchesIntercity(t) {
+      if (t.category !== 'intercity') return false;
+      if (isTravelDay) return pickupInCity(t, fromCity) && dropoffInCity(t, toCity);
+      return pickupInCity(t, toCity) || dropoffInCity(t, toCity);
+    }
+
+    if (!cityNeedle(toCity)) {
+      return cfg.transfers.filter(function (t) {
+        return filter === 'all' || t.category === filter;
+      });
+    }
+
+    return cfg.transfers.filter(function (t) {
+      if (filter === 'departure') return matchesDeparture(t);
+      if (filter === 'arrival') return matchesArrival(t);
+      if (filter === 'intercity') return matchesIntercity(t);
+      return matchesDeparture(t) || matchesArrival(t) || matchesIntercity(t);
     });
   }
 
@@ -763,7 +816,7 @@
 
   function renderTransferBoxes(day, city, container, emptyEl) {
     if (!container) return;
-    var filter = state.transferFilter[day] || 'arrival';
+    var filter = currentTransferFilter(day);
     var emptyLabels = {
       all: 'No transfers for this city.',
       arrival: 'No arrival transfers for this city.',
@@ -1215,7 +1268,7 @@
       var boxes = node.querySelector('.hkcb-transfer-boxes');
       var emptyTransfers = node.querySelector('.hkcb-transfer-empty');
       var transferSearch = node.querySelector('.hkcb-transfer-search');
-      var currentFilter = state.transferFilter[d] || 'arrival';
+      var currentFilter = currentTransferFilter(d);
       if (transferType) {
         transferType.value = currentFilter;
       }
