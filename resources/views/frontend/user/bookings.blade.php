@@ -117,7 +117,7 @@
                                         </td>
                                         <td>{{ $booking->travel_date->format('d M Y') }}</td>
                                         <td>{{ $booking->persons }}</td>
-                                        <td>฿{{ number_format($booking->total_amount) }}</td>
+                                        <td>{{ \App\Support\CurrencyFormatter::formatInrForBooking($booking, $booking->total_amount) }}</td>
                                         <td>
                                             <span class="badge bg-light text-dark border">{{ ucfirst($booking->booking_status) }}</span>
                                             <span class="badge bg-light text-muted border ms-1">{{ ucfirst($booking->payment_status) }}</span>

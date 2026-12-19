@@ -3,6 +3,7 @@
 namespace App\Support;
 
 use App\Models\Booking;
+use App\Models\PaymentSession;
 use App\Models\TradingCountry;
 use App\Models\TransferBooking;
 use App\Models\TravelPackage;
@@ -86,17 +87,53 @@ class CurrencyFormatter
         return self::formatPdf($amount, $package->tradingCountry, $decimals);
     }
 
-    /** Format a stored booking amount in the customer's chosen display currency (PDF-safe). */
+    /** Booking amount in rupees, the currency customers are charged in (PDF-safe). */
     public static function formatPdfForBooking(Booking $booking, float|int|string $amount, ?int $decimals = null): string
     {
         $fromCode = self::codeForBooking($booking);
-        $displayCode = $booking->display_currency_code ?: $fromCode;
-        $storedRate = ! empty($booking->activity_meta['exchange_rate']) ? (float) $booking->activity_meta['exchange_rate'] : null;
-        if (! $storedRate && in_array($booking->booking_id, ['HK-E4FD96', 'HK-51B104', 'HK-E88BF7', 'HK-BE7553'])) {
-            $storedRate = 2.866293;
+        $rate = self::inrRate($booking, $fromCode);
+
+        return self::formatPdfForDisplay($amount, $fromCode, $rate ? 'INR' : $fromCode, $decimals, $rate);
+    }
+
+    /** Booking amount in rupees for web pages. */
+    public static function formatInrForBooking(Booking $booking, float|int|string $amount): string
+    {
+        $fromCode = self::codeForBooking($booking);
+        $rate = self::inrRate($booking, $fromCode);
+        $value = round((float) $amount * ($rate ?? 1), 2);
+
+        return ExchangeRateService::symbol($rate ? 'INR' : $fromCode).' '
+            .number_format($value, abs($value - round($value)) > 0.001 ? 2 : 0);
+    }
+
+    /**
+     * Paid bookings keep the rate they were paid at; unpaid ones use today's rate, as "Pay now" does.
+     * Null when no rate is available, so foreign amounts are never labelled as rupees.
+     */
+    private static function inrRate(Booking $booking, string $fromCode): ?float
+    {
+        if ($fromCode === 'INR') {
+            return 1.0;
         }
 
-        return self::formatPdfForDisplay($amount, $fromCode, $displayCode, $decimals, $storedRate);
+        if (strtolower((string) $booking->payment_status) === 'paid') {
+            $session = $booking->payment_session_id ? PaymentSession::find($booking->payment_session_id) : null;
+            if ($session?->type === PaymentSession::TYPE_BOOKING && (float) $booking->total_amount > 0) {
+                return (float) $session->amount / (float) $booking->total_amount;
+            }
+
+            $storedRate = (float) ($booking->activity_meta['exchange_rate'] ?? 0);
+            if ($booking->display_currency_code === 'INR' && $storedRate > 0 && $storedRate !== 1.0) {
+                return $storedRate;
+            }
+        }
+
+        // convert() rounds to 2 decimals and returns the amount unchanged when rates are missing.
+        $base = 1000000.0;
+        $converted = ExchangeRateService::convert($base, $fromCode, 'INR');
+
+        return $converted === $base ? null : $converted / $base;
     }
 
     /** Format a transfer booking amount in the customer's chosen display currency (PDF-safe). */

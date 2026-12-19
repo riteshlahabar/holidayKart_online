@@ -11,8 +11,6 @@
         $meta = $booking->activity_meta ?? [];
         $isCustom = !empty($meta['is_custom']);
         $fmt = fn($amount) => \App\Support\CurrencyFormatter::formatPdfForBooking($booking, $amount);
-        $chargeCode = strtoupper(\App\Support\CurrencyFormatter::codeForBooking($booking));
-        $displayCode = strtoupper((string) $booking->display_currency_code);
         $persons = max(1, (int) $booking->persons);
     @endphp
     <div class="footer">
@@ -23,9 +21,6 @@
     @include('pdf.partials.header')
 
     <h2 class="title">Booking Confirmation Ticket</h2>
-    @if($displayCode !== '' && $displayCode !== $chargeCode)
-    <p class="currency-note">Prices shown in {{ $displayCode }} (approximate). Booking is charged in {{ $chargeCode }}.</p>
-    @endif
 
     <table class="details-table">
         <tr>

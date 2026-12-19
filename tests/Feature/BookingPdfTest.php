@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Models\Booking;
 use App\Models\Customer;
+use App\Models\PaymentSession;
 use App\Models\Setting;
 use App\Models\TradingCountry;
 use App\Models\TransferBooking;
@@ -14,6 +15,7 @@ use App\Support\BookingPdfAccess;
 use App\Support\BookingPriceSummary;
 use App\Support\CurrencyFormatter;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
 use Tests\TestCase;
 
@@ -136,6 +138,30 @@ class BookingPdfTest extends TestCase
         }
         $this->assertStringNotContainsString('Discount', $html);
         $this->assertSame('USD', CurrencyFormatter::codeForBooking($booking));
+    }
+
+    public function test_package_amounts_are_in_rupees_on_my_bookings_and_pdf(): void
+    {
+        Cache::put('hk_exchange_rates_usd', ['USD' => 1, 'THB' => 35, 'INR' => 87.5]);
+        $customer = $this->customer('owner@example.com');
+        $booking = $this->booking(['customer_id' => $customer->id, 'display_currency_code' => 'THB']);
+
+        $this->assertStringContainsString('INR 22,500', $this->html($booking));
+        $this->assertStringNotContainsString('THB', $this->html($booking));
+        $this->actingAs($customer, 'customer')->get(route('user.bookings'))->assertOk()
+            ->assertSee('₹ 22,500')->assertDontSee('฿9,000');
+
+        // A paid ticket keeps the amount that was paid when rates move.
+        $session = PaymentSession::create(['type' => 'booking', 'amount' => 22000, 'currency' => 'INR', 'status' => 'paid', 'booking_id' => $booking->id]);
+        $booking->update(['payment_status' => 'Paid', 'payment_session_id' => $session->id]);
+        $this->assertStringContainsString('INR 22,000', $this->html($booking->fresh()));
+    }
+
+    public function test_without_rates_the_original_currency_is_shown(): void
+    {
+        Cache::put('hk_exchange_rates_usd', []);
+
+        $this->assertStringContainsString('THB 9,000', $this->html($this->booking(['display_currency_code' => 'INR'])));
     }
 
     public function test_normal_tickets_fit_on_one_page(): void

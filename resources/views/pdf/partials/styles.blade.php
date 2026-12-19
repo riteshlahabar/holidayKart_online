@@ -9,7 +9,6 @@
     .company-info { text-align: right; font-size: 12px; color: #666; }
     .invoice-label { display: block; font-size: 22px; font-weight: bold; color: #012f63; letter-spacing: 2px; text-transform: uppercase; margin-bottom: 4px; }
     .title { text-align: center; margin: 12px 0; color: #012f63; text-transform: uppercase; letter-spacing: 1px; font-size: 20px; }
-    .currency-note { text-align: center; font-size: 11px; color: #666; margin: -6px 0 12px; }
     .details-table { width: 100%; margin-bottom: 14px; }
     .details-table th, .details-table td { border: 1px solid #ddd; padding: 7px 10px; text-align: left; font-size: 12px; }
     .details-table th { background-color: #f5f5f5; font-weight: bold; color: #012f63; }
