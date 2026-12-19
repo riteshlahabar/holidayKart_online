@@ -16,6 +16,7 @@ use App\Models\TransferSpot;
 use App\Models\TransferVehicle;
 use App\Models\TravelPackage;
 use App\Services\BookingService;
+use App\Services\CustomPackageDraftService;
 use App\Services\TaxCalculator;
 use App\Support\PriceMarkup;
 use App\Support\QuoteDisplayRounding;
@@ -28,7 +29,8 @@ use Illuminate\Validation\ValidationException;
 class CustomPackageController extends Controller
 {
     public function __construct(
-        protected BookingService $bookingService
+        protected BookingService $bookingService,
+        protected CustomPackageDraftService $drafts
     ) {}
 
     public function build(Request $request)
@@ -44,6 +46,8 @@ class CustomPackageController extends Controller
      */
     public function builderPayload(): array
     {
+        $restoreSave = $this->restoreSavePayload();
+
         $destinations = Destination::where('status', 'published')->orderBy('name')->get(['id', 'name', 'country']);
 
         $vehicles = TransferVehicle::active()
@@ -132,7 +136,10 @@ class CustomPackageController extends Controller
             'loginUrl' => route('user.login', ['redirect' => '/packages?tab=customize']),
             'registerUrl' => route('user.register', ['redirect' => '/packages?tab=customize']),
             'loggedIn' => Auth::guard('customer')->check(),
-            'restoreSave' => $this->restoreSavePayload(),
+            'restoreSave' => $restoreSave,
+            'draftUrl' => route('packages.custom.draft'),
+            'builderUrl' => route('packages', ['tab' => 'customize']),
+            'restoreDraft' => $restoreSave ? null : $this->drafts->restorePayload(Auth::guard('customer')->user()),
             'csrf' => csrf_token(),
         ];
     }
@@ -311,6 +318,7 @@ class CustomPackageController extends Controller
             'currency_symbol' => $assembled['currencySymbol'],
             'expires_at' => now()->addDays(CustomPackageSave::VALID_DAYS),
         ]);
+        $this->drafts->forget($customer);
 
         return response()->json([
             'success' => true,
@@ -358,6 +366,7 @@ class CustomPackageController extends Controller
         }
 
         $booking = $this->bookingService->createBooking($bookingData);
+        $this->drafts->forget($customer);
 
         return response()->json([
             'success' => true,
@@ -452,6 +461,7 @@ class CustomPackageController extends Controller
             'message' => implode("\n", $messageLines),
             'status' => 'unread',
         ]);
+        $this->drafts->forget(Auth::guard('customer')->user());
 
         $adminEmail = Setting::get('contact_email', config('mail.from.address'));
         $customerEmail = $data['contact_email'];

@@ -32,6 +32,22 @@
                 </form>
             </div>
 
+            @if($customPackageDraft)
+                <div class="user-bookings-block mb-5">
+                    <div class="border rounded-3 p-3 bg-white d-flex flex-wrap justify-content-between align-items-center gap-3">
+                        <div>
+                            <h3 class="mb-2"><i class="bi bi-hourglass-split me-2"></i>Continue your customise booking</h3>
+                            <p class="text-muted small mb-0">
+                                You stopped at: <strong>{{ $customPackageDraft->isPlanStep() ? 'Transfers & activities' : 'Trip details' }}</strong>
+                                · Last saved {{ $customPackageDraft->updated_at->timezone('Asia/Kolkata')->format('d-m-Y H:i') }}
+                                · Kept until {{ $customPackageDraft->expires_at->timezone('Asia/Kolkata')->format('d-m-Y') }}
+                            </p>
+                        </div>
+                        <a href="{{ route('packages', ['tab' => 'customize']) }}" class="btn btn-primary">Continue</a>
+                    </div>
+                </div>
+            @endif
+
             @if(isset($savedCustomPackages) && $savedCustomPackages->isNotEmpty())
                 <div class="user-bookings-block mb-5">
                     <h3 class="mb-2"><i class="bi bi-bookmark-heart me-2"></i>Saved Custom Packages</h3>

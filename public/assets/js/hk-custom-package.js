@@ -83,6 +83,9 @@
     error: document.getElementById('hkcb-error'),
     cart: document.getElementById('hkcb-cart'),
     summaryCard: document.getElementById('hkcb-summary-card'),
+    draftNotice: document.getElementById('hkcb-draft-notice'),
+    draftNoticeText: document.getElementById('hkcb-draft-notice-text'),
+    draftStartNew: document.getElementById('hkcb-draft-start-new'),
   };
 
   if (!els.stepEnquiry || !els.cityTpl || !els.tpl || !els.createEnquiry || !els.paxTrigger) return;
@@ -623,12 +626,24 @@
     queueQuotes();
     window.scrollTo({ top: 0, behavior: 'smooth' });
     syncSummaryDock();
+    scheduleAutosave();
   }
 
   function resetCreateButton() {
     if (!els.createEnquiry) return;
     els.createEnquiry.disabled = false;
     els.createEnquiry.textContent = 'Create';
+  }
+
+  /** Identifies the enquiry the team was already emailed about, so it is not sent twice. */
+  function currentLeadKey() {
+    return [state.contactName, state.contactEmail, state.contactPhone]
+      .concat(
+        state.cities.map(function (row) {
+          return row.city + ':' + row.nights;
+        })
+      )
+      .join('|');
   }
 
   function goToPlan() {
@@ -640,8 +655,7 @@
     }
     saveEnquiryState();
 
-    var leadKey =
-      state.contactName + '|' + state.contactEmail + '|' + state.contactPhone + '|' + JSON.stringify(state.cities);
+    var leadKey = currentLeadKey();
     if (state.leadKey === leadKey) {
       showPlan();
       return;
@@ -1692,15 +1706,20 @@
     if (els.saveContinue) els.saveContinue.innerHTML = '<i class="bi bi-bookmark-check"></i> Save and Continue';
     if (els.bookNow) els.bookNow.innerHTML = '<i class="bi bi-calendar-check"></i> Book Now';
     updateSummary();
+    autosavePaused = false;
+    scheduleAutosave();
   }
 
   function captureBuilderState() {
+    // Read the inputs: state only picks these up when "Create" is pressed.
     return {
-      contactName: state.contactName,
-      contactEmail: state.contactEmail,
-      contactPhone: state.contactPhone,
+      step: state.step,
+      leadKey: state.leadKey || '',
+      contactName: (els.contactName.value || '').trim(),
+      contactEmail: (els.contactEmail.value || '').trim(),
+      contactPhone: (els.contactPhone ? els.contactPhone.value || '' : '').trim(),
       cities: state.cities,
-      travelDate: state.travelDate,
+      travelDate: els.travelDate.value,
       days: state.days,
       dayCities: state.dayCities,
       dayTransferCities: state.dayTransferCities,
@@ -1712,12 +1731,33 @@
     };
   }
 
+  function isAvailableItem(item) {
+    if (!item) return false;
+    if (!isTransferItem(item)) return !!activityById(item.package_id);
+    var route = transferById(item.transfer_route_id);
+    return !!(route && route.vehicles && route.vehicles.length);
+  }
+
+  function countItems(dayItems) {
+    return Object.keys(dayItems || {}).reduce(function (sum, key) {
+      return sum + (dayItems[key] || []).length;
+    }, 0);
+  }
+
   function applyBuilderState(saved) {
     if (!saved || typeof saved !== 'object') return false;
     state.contactName = saved.contactName || '';
     state.contactEmail = saved.contactEmail || '';
     state.contactPhone = saved.contactPhone || '';
-    state.cities = Array.isArray(saved.cities) && saved.cities.length ? saved.cities : state.cities;
+    if (Array.isArray(saved.cities) && saved.cities.length) {
+      state.cities = saved.cities.map(function (row) {
+        return {
+          city: row.city || '',
+          transfer_city: row.transfer_city || row.city || '',
+          nights: parseInt(row.nights, 10) || 1,
+        };
+      });
+    }
     state.travelDate = saved.travelDate || state.travelDate;
     state.days = saved.days || state.days;
     state.dayCities = saved.dayCities || {};
@@ -1726,7 +1766,10 @@
     var items = saved.dayItems || {};
     Object.keys(items).forEach(function (key) {
       var dayNum = parseInt(key, 10);
-      state.dayItems[dayNum > 0 ? dayNum : key] = items[key];
+      state.dayItems[dayNum > 0 ? dayNum : key] = (items[key] || []).filter(isAvailableItem).map(function (item) {
+        item.activity_spots = item.activity_spots || [];
+        return item;
+      });
     });
     if (els.contactName) els.contactName.value = state.contactName;
     if (els.contactEmail) els.contactEmail.value = state.contactEmail;
@@ -1741,9 +1784,14 @@
     if (els.notes && saved.notes) els.notes.value = saved.notes;
     renderCityRows();
     syncPassengerLabel();
+    // Saves made before the step was recorded were always made from the plan, after the lead was sent.
+    state.leadKey = typeof saved.leadKey === 'undefined' ? currentLeadKey() : saved.leadKey || '';
+    if (saved.step === 'enquiry') {
+      els.travelDate.value = saved.travelDate || '';
+      return true;
+    }
+    if (saved.step && validateEnquiry()) return true;
     saveEnquiryState();
-    state.leadKey =
-      state.contactName + '|' + state.contactEmail + '|' + state.contactPhone + '|' + JSON.stringify(state.cities);
     showPlan();
     return true;
   }
@@ -1865,19 +1913,106 @@
     } catch (e) {}
   }
 
-  function postPackageAction(url, payload, busyBtn, busyLabel) {
-    setPlanActionsDisabled(true);
-    if (busyBtn) busyBtn.textContent = busyLabel;
-    return fetch(url, {
-      method: 'POST',
+  /* ---------- Autosave of an unfinished booking (logged-in customers) ---------- */
+  var AUTOSAVE_DELAY = 1000;
+  var autosaveTimer = null;
+  var autosaveRequest = null;
+  var autosavePaused = false;
+  var savedSnapshot = '';
+
+  function builderSnapshot() {
+    return JSON.stringify(captureBuilderState());
+  }
+
+  function sendDraftRequest(method, body, keepalive) {
+    return fetch(cfg.draftUrl, {
+      method: method,
+      keepalive: !!keepalive,
       headers: {
         'Content-Type': 'application/json',
         Accept: 'application/json',
         'X-CSRF-TOKEN': cfg.csrf,
         'X-Requested-With': 'XMLHttpRequest',
       },
-      body: JSON.stringify(payload),
-    })
+      body: body,
+    });
+  }
+
+  function scheduleAutosave() {
+    if (!cfg.loggedIn || !cfg.draftUrl || autosavePaused) return;
+    clearTimeout(autosaveTimer);
+    autosaveTimer = setTimeout(autosave, AUTOSAVE_DELAY);
+  }
+
+  function autosave(leaving) {
+    if (!cfg.loggedIn || !cfg.draftUrl || autosavePaused) return;
+    var snapshot = builderSnapshot();
+    if (snapshot === savedSnapshot) return;
+    if (autosaveRequest && leaving !== true) {
+      scheduleAutosave();
+      return;
+    }
+    clearTimeout(autosaveTimer);
+    autosaveRequest = sendDraftRequest('POST', '{"builder_state":' + snapshot + '}', leaving === true)
+      .then(function (res) {
+        if (res.ok) savedSnapshot = snapshot;
+      })
+      .catch(function () {})
+      .then(function () {
+        autosaveRequest = null;
+      });
+  }
+
+  /** Stop autosaving and wait for a running one, so it cannot recreate a draft the server is about to delete. */
+  function pauseAutosave() {
+    autosavePaused = true;
+    clearTimeout(autosaveTimer);
+    return autosaveRequest || Promise.resolve();
+  }
+
+  function showDraftNotice(draft, removedItems) {
+    if (!els.draftNotice) return;
+    var text = 'We restored your unfinished booking. Continue where you left off.';
+    if (draft.date_expired) text += ' Your travel date has passed, so please choose a new one.';
+    if (removedItems > 0) text += ' Some items are no longer available and were removed.';
+    els.draftNoticeText.textContent = text;
+    els.draftNotice.hidden = false;
+  }
+
+  function startNew() {
+    els.draftStartNew.disabled = true;
+    pauseAutosave()
+      .then(function () {
+        return sendDraftRequest('DELETE');
+      })
+      .then(function (res) {
+        if (!res.ok) throw new Error('Draft not deleted');
+        clearPendingSave();
+        window.location.href = cfg.builderUrl;
+      })
+      .catch(function () {
+        autosavePaused = false;
+        els.draftStartNew.disabled = false;
+        els.draftNoticeText.textContent = 'Could not start a new booking. Please try again.';
+      });
+  }
+
+  function postPackageAction(url, payload, busyBtn, busyLabel) {
+    setPlanActionsDisabled(true);
+    if (busyBtn) busyBtn.textContent = busyLabel;
+    return pauseAutosave()
+      .then(function () {
+        return fetch(url, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Accept: 'application/json',
+            'X-CSRF-TOKEN': cfg.csrf,
+            'X-Requested-With': 'XMLHttpRequest',
+          },
+          body: JSON.stringify(payload),
+        });
+      })
       .then(function (res) {
         return res.json().then(function (data) {
           return { ok: res.ok, status: res.status, data: data };
@@ -1937,6 +2072,7 @@
       showError('Save is not configured. Please refresh the page.');
       return;
     }
+    var sentSnapshot = builderSnapshot();
     postPackageAction(saveUrl, payload, els.saveContinue, 'Saving…')
       .then(function (result) {
         if (result.status === 401 || (result.data && result.data.auth_required)) {
@@ -1952,6 +2088,8 @@
         if (result.ok && result.data && result.data.success) {
           clearPendingSave();
           cfg.loggedIn = true;
+          savedSnapshot = sentSnapshot;
+          if (els.draftNotice) els.draftNotice.hidden = true;
           showSavedNotice(result.data);
           showSaveToast(result.data.message || 'Saved to your account. Valid for 7 days.');
           resetInquiryButton();
@@ -2003,16 +2141,38 @@
   if (els.saveContinue) els.saveContinue.addEventListener('click', function () { saveAndContinue(); });
   if (els.bookNow) els.bookNow.addEventListener('click', bookNow);
 
+  // Untouched blank form: nothing to save until something differs from this.
+  savedSnapshot = builderSnapshot();
+
   if (cfg.restoreSave && cfg.restoreSave.builder_state) {
     applyBuilderState(cfg.restoreSave.builder_state);
     showSavedNotice(cfg.restoreSave);
+    savedSnapshot = builderSnapshot();
   } else if (cfg.loggedIn) {
+    // A save interrupted by login is newer than any stored draft, so it wins.
     var pending = readPendingSave();
     if (pending) {
       if (pending.builder_state) applyBuilderState(pending.builder_state);
       saveAndContinue(pending);
+    } else if (cfg.restoreDraft && cfg.restoreDraft.builder_state) {
+      var draftState = cfg.restoreDraft.builder_state;
+      var draftItemCount = countItems(draftState.dayItems);
+      applyBuilderState(draftState);
+      showDraftNotice(cfg.restoreDraft, draftItemCount - countItems(state.dayItems));
+      savedSnapshot = builderSnapshot();
     }
   }
+
+  if (els.draftStartNew) els.draftStartNew.addEventListener('click', startNew);
+
+  // Capture phase, because some builder buttons stop propagation.
+  var builderRoot = document.getElementById('hk-custom-builder');
+  ['input', 'change', 'click'].forEach(function (type) {
+    builderRoot.addEventListener(type, scheduleAutosave, true);
+  });
+  window.addEventListener('pagehide', function () {
+    autosave(true);
+  });
 
   renderCityRows();
   syncPassengerLabel();

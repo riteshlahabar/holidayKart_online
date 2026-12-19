@@ -6,11 +6,12 @@ use App\Http\Controllers\Controller;
 use App\Models\Booking;
 use App\Models\CustomPackageSave;
 use App\Models\TransferBooking;
+use App\Services\CustomPackageDraftService;
 use Illuminate\Support\Facades\Auth;
 
 class BookingController extends Controller
 {
-    public function index()
+    public function index(CustomPackageDraftService $drafts)
     {
         $customer = Auth::guard('customer')->user();
 
@@ -42,11 +43,14 @@ class BookingController extends Controller
             ->latest()
             ->get();
 
+        $customPackageDraft = $drafts->activeFor($customer);
+
         return view('frontend.user.bookings', compact(
             'customer',
             'packageBookings',
             'transferBookings',
-            'savedCustomPackages'
+            'savedCustomPackages',
+            'customPackageDraft'
         ));
     }
 }

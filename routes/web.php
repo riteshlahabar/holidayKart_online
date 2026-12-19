@@ -30,6 +30,7 @@ use App\Http\Controllers\CartController;
 use App\Http\Controllers\Customer\AuthController as CustomerAuthController;
 use App\Http\Controllers\Customer\BookingController as CustomerBookingController;
 use App\Http\Controllers\CustomPackageController;
+use App\Http\Controllers\CustomPackageDraftController;
 use App\Http\Controllers\FrontendController;
 use App\Http\Controllers\RazorPayController;
 use App\Http\Controllers\TransferController;
@@ -52,6 +53,10 @@ Route::post('/packages/custom/quote-transfer', [CustomPackageController::class, 
 Route::post('/packages/custom/start-inquiry', [CustomPackageController::class, 'startInquiry'])->name('packages.custom.start-inquiry');
 Route::post('/packages/custom/submit-inquiry', [CustomPackageController::class, 'submitInquiry'])->name('packages.custom.submit-inquiry');
 Route::post('/packages/custom/save', [CustomPackageController::class, 'saveDraft'])->name('packages.custom.save');
+Route::middleware('auth:customer')->group(function () {
+    Route::post('/packages/custom/draft', [CustomPackageDraftController::class, 'store'])->name('packages.custom.draft');
+    Route::delete('/packages/custom/draft', [CustomPackageDraftController::class, 'destroy'])->name('packages.custom.draft.destroy');
+});
 Route::post('/packages/custom/book-now', [CustomPackageController::class, 'bookNow'])->name('packages.custom.book-now');
 Route::get('/packages/custom/saves/{save}/pdf', [CustomPackageController::class, 'downloadPdf'])
     ->middleware('auth:customer')

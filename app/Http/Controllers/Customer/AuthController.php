@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Customer;
 use App\Http\Controllers\Controller;
 use App\Models\Customer;
 use App\Models\Setting;
+use App\Services\CustomPackageDraftService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Validation\Rules\Password;
@@ -25,7 +26,7 @@ class AuthController extends Controller
         ]);
     }
 
-    public function login(Request $request)
+    public function login(Request $request, CustomPackageDraftService $drafts)
     {
         $this->rememberRedirect($request);
 
@@ -37,7 +38,12 @@ class AuthController extends Controller
         if (Auth::guard('customer')->attempt($credentials, $request->boolean('remember'))) {
             $request->session()->regenerate();
 
-            return redirect()->intended(route('user.bookings'));
+            // Pick up an unfinished customise booking unless the customer was heading elsewhere.
+            $default = $drafts->activeFor(Auth::guard('customer')->user())
+                ? route('packages', ['tab' => 'customize'])
+                : route('user.bookings');
+
+            return redirect()->intended($default);
         }
 
         throw ValidationException::withMessages([
