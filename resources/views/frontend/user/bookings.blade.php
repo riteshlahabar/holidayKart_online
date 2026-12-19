@@ -123,6 +123,7 @@
                                             <span class="badge bg-light text-muted border ms-1">{{ ucfirst($booking->payment_status) }}</span>
                                         </td>
                                         <td class="pe-4">
+                                            <a href="{{ route('booking.pdf', $booking->booking_id) }}" target="_blank" rel="noopener" class="btn btn-sm btn-outline-primary text-nowrap"><i class="bi bi-file-earmark-pdf me-1"></i>Download PDF</a>
                                             @if(\App\Services\RazorpayService::isEnabled() && strtolower((string) $booking->payment_status) !== 'paid')
                                                 <a href="{{ route('user.pay.booking', $booking->booking_id) }}" class="btn btn-sm btn-primary">Pay now</a>
                                             @endif
@@ -179,6 +180,7 @@
                                             <span class="badge bg-light text-muted border ms-1">{{ ucfirst($booking->payment_status ?? 'Pending') }}</span>
                                         </td>
                                         <td class="pe-4">
+                                            <a href="{{ route('transfer.pdf', $booking->booking_ref) }}" target="_blank" rel="noopener" class="btn btn-sm btn-outline-primary text-nowrap"><i class="bi bi-file-earmark-pdf me-1"></i>Download PDF</a>
                                             @if(\App\Services\RazorpayService::isEnabled() && strtolower((string) ($booking->payment_status ?? 'Pending')) !== 'paid')
                                                 <a href="{{ route('user.pay.transfer', $booking->booking_ref) }}" class="btn btn-sm btn-primary">Pay now</a>
                                             @endif

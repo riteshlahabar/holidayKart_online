@@ -17,7 +17,10 @@ use App\Models\TransferVehicle;
 use App\Models\TravelPackage;
 use App\Services\BookingService;
 use App\Services\CustomPackageDraftService;
+use App\Services\PaymentCheckoutService;
+use App\Services\RazorpayService;
 use App\Services\TaxCalculator;
+use App\Support\BookingPdfAccess;
 use App\Support\PriceMarkup;
 use App\Support\QuoteDisplayRounding;
 use Barryvdh\DomPDF\Facade\Pdf;
@@ -331,7 +334,7 @@ class CustomPackageController extends Controller
         ]);
     }
 
-    public function bookNow(Request $request)
+    public function bookNow(Request $request, PaymentCheckoutService $payments)
     {
         $assembled = $this->assembleCustomPackage($request);
         $data = $assembled['data'];
@@ -366,12 +369,16 @@ class CustomPackageController extends Controller
         }
 
         $booking = $this->bookingService->createBooking($bookingData);
+        BookingPdfAccess::remember($booking->booking_id);
         $this->drafts->forget($customer);
+        $payment = RazorpayService::isEnabled() ? $payments->startBookingPayment($booking) : null;
 
         return response()->json([
             'success' => true,
             'message' => 'Booking created. Redirecting…',
-            'redirect' => route('booking.success', $booking->booking_id),
+            'redirect' => $payment
+                ? route('payment.razorpay.show', ['uuid' => $payment->uuid])
+                : route('booking.success', $booking->booking_id),
         ]);
     }
 

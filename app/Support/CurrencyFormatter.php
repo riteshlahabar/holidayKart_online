@@ -38,6 +38,19 @@ class CurrencyFormatter
         return self::code($package->tradingCountry);
     }
 
+    /** Currency the booking is stored in. Customise bookings share one placeholder package, so they carry their own. */
+    public static function codeForBooking(Booking $booking): string
+    {
+        $meta = $booking->activity_meta ?? [];
+        if (! empty($meta['is_custom']) && ! empty($meta['currency_code'])) {
+            return strtoupper((string) $meta['currency_code']);
+        }
+
+        $booking->loadMissing('package.tradingCountry');
+
+        return $booking->package ? self::codeForPackage($booking->package) : 'INR';
+    }
+
     public static function format(float|int|string $amount, ?TradingCountry $country = null, int $decimals = 2): string
     {
         $symbol = self::symbol($country);
@@ -76,10 +89,7 @@ class CurrencyFormatter
     /** Format a stored booking amount in the customer's chosen display currency (PDF-safe). */
     public static function formatPdfForBooking(Booking $booking, float|int|string $amount, ?int $decimals = null): string
     {
-        $booking->loadMissing('package.tradingCountry');
-        $fromCode = $booking->package
-            ? self::codeForPackage($booking->package)
-            : 'INR';
+        $fromCode = self::codeForBooking($booking);
         $displayCode = $booking->display_currency_code ?: $fromCode;
         $storedRate = ! empty($booking->activity_meta['exchange_rate']) ? (float) $booking->activity_meta['exchange_rate'] : null;
         if (! $storedRate && in_array($booking->booking_id, ['HK-E4FD96', 'HK-51B104', 'HK-E88BF7', 'HK-BE7553'])) {
@@ -133,10 +143,7 @@ class CurrencyFormatter
     /** Format a stored booking amount for email / plain text. */
     public static function formatForBooking(Booking $booking, float|int|string $amount, ?int $decimals = null): string
     {
-        $booking->loadMissing('package.tradingCountry');
-        $fromCode = $booking->package
-            ? self::codeForPackage($booking->package)
-            : 'INR';
+        $fromCode = self::codeForBooking($booking);
         $displayCode = $booking->display_currency_code ?: $fromCode;
         $storedRate = ! empty($booking->activity_meta['exchange_rate']) ? (float) $booking->activity_meta['exchange_rate'] : null;
         if (! $storedRate && in_array($booking->booking_id, ['HK-E4FD96', 'HK-51B104', 'HK-E88BF7', 'HK-BE7553'])) {

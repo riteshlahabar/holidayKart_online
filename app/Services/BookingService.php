@@ -8,6 +8,7 @@ use App\Models\TransferVehicle;
 use App\Models\TravelPackage;
 use App\Repositories\Contracts\BookingRepositoryInterface;
 use App\Repositories\Contracts\PackageRepositoryInterface;
+use App\Support\BookingPdfAccess;
 use App\Support\CurrencyFormatter;
 use App\Support\ExchangeRateService;
 use App\Support\PriceMarkup;
@@ -170,7 +171,7 @@ class BookingService
             $packageName = $package->title ?? 'Package';
             $isActivity = $package->isActivity();
             $paxInfo = $persons.' '.($persons === 1 ? 'Person' : 'People');
-            $baseCode = CurrencyFormatter::codeForPackage($package);
+            $baseCode = CurrencyFormatter::codeForBooking($booking);
             $displayCode = $booking->display_currency_code ?: ($data['display_currency_code'] ?? null);
             $amount = ExchangeRateService::formatForDisplay($totalAmount, $baseCode, $displayCode);
             $date = $booking->travel_date ? $booking->travel_date->format('d M Y') : ($data['travel_date'] ?? '');
@@ -233,7 +234,7 @@ class BookingService
             $textSent = WhatsappService::sendText($phone, $msg);
 
             if ($textSent) {
-                $pdfUrl = url(route('booking.pdf', ['booking_id' => $booking->booking_id], false));
+                $pdfUrl = BookingPdfAccess::signedUrl($booking);
                 $fileName = "booking_{$booking->booking_id}.pdf";
                 $caption = ($isActivity ? 'Activity' : 'Package').' Confirmation Ticket - #'.$booking->booking_id;
                 WhatsappService::sendPdf($phone, $pdfUrl, $fileName, $caption);

@@ -21,6 +21,9 @@
                         @if($session->razorpay_payment_id)
                             <p class="small text-muted mb-4">Transaction ID: {{ $session->razorpay_payment_id }}</p>
                         @endif
+                        @if(!empty($session->cart_payload['ref']) && auth('customer')->check())
+                            <p class="mb-4"><a href="{{ route($session->type === \App\Models\PaymentSession::TYPE_TRANSFER ? 'transfer.pdf' : 'booking.pdf', $session->cart_payload['ref']) }}" target="_blank" rel="noopener" class="btn btn-outline-primary"><i class="bi bi-file-earmark-pdf me-1"></i>Download PDF</a></p>
+                        @endif
                         <div class="d-flex justify-content-center gap-3 flex-wrap">
                             <a href="{{ route('user.bookings') }}" class="primary-btn1"><span>My Bookings</span><span>My Bookings</span></a>
                             <a href="{{ route('home') }}" class="primary-btn1 black-bg"><span>Home</span><span>Home</span></a>

@@ -21,6 +21,9 @@
                 @endif
             </div>
             @endif
+            @if(\App\Support\BookingPdfAccess::canDownload($booking))
+            <div class="mt-3"><a href="{{ route('transfer.pdf', $booking->booking_ref) }}" target="_blank" rel="noopener" class="btn btn-outline-primary"><i class="bi bi-file-earmark-pdf me-1"></i>Download PDF</a></div>
+            @endif
             <a href="{{ route('home') }}" class="primary-btn1 mt-4 d-inline-block"><span>Back to Home</span><span>Back to Home</span></a>
         </div>
     </div>

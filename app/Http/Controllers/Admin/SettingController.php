@@ -8,6 +8,7 @@ use App\Models\Setting;
 use App\Models\TransferBooking;
 use App\Models\TravelPackage;
 use App\Services\WhatsappService;
+use App\Support\BookingPdfAccess;
 use App\Support\PageSettings;
 use Illuminate\Http\Request;
 
@@ -374,7 +375,7 @@ class SettingController extends Controller
         if ($request->boolean('include_pdf', true)) {
             $latestBooking = TransferBooking::query()->latest('id')->first();
             if ($latestBooking) {
-                $pdfUrl = url(route('transfer.pdf', ['booking_ref' => $latestBooking->booking_ref], false));
+                $pdfUrl = BookingPdfAccess::signedUrl($latestBooking);
             }
         }
 

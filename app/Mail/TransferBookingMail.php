@@ -4,7 +4,7 @@ namespace App\Mail;
 
 use App\Models\Setting;
 use App\Models\TransferBooking;
-use Barryvdh\DomPDF\Facade\Pdf;
+use App\Services\BookingPdfService;
 use Illuminate\Bus\Queueable;
 use Illuminate\Mail\Mailable;
 use Illuminate\Mail\Mailables\Attachment;
@@ -41,20 +41,7 @@ class TransferBookingMail extends Mailable
 
     public function attachments(): array
     {
-        $logo = Setting::get('site_logo');
-        $siteName = Setting::get('site_name', 'HolidayKart');
-        $email = Setting::get('contact_email', 'info@holidaykart.com');
-        $phone = Setting::get('contact_phone', '+916289684135');
-        $address = Setting::get('contact_address', 'Jaipur, Rajasthan, India');
-
-        $pdf = Pdf::loadView('pdf.transfer-ticket', [
-            'booking' => $this->booking,
-            'logo' => $logo,
-            'siteName' => $siteName,
-            'email' => $email,
-            'phone' => $phone,
-            'address' => $address,
-        ]);
+        $pdf = BookingPdfService::make($this->booking);
 
         return [
             Attachment::fromData(fn () => $pdf->output(), "transfer_{$this->booking->booking_ref}.pdf")

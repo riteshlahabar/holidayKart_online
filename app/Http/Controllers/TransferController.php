@@ -2,16 +2,15 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\Setting;
 use App\Models\TransferBooking;
 use App\Models\TransferRoute;
 use App\Models\TransferSpot;
 use App\Models\TransferVehicle;
 use App\Services\TransferBookingService;
+use App\Support\BookingPdfAccess;
 use App\Support\IndianStates;
 use App\Support\PriceMarkup;
 use App\Support\TransferBookingRules;
-use Barryvdh\DomPDF\Facade\Pdf;
 use Database\Seeders\TransferSeeder;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -404,6 +403,7 @@ class TransferController extends Controller
             'pending'
         );
 
+        BookingPdfAccess::remember($booking->booking_ref);
         $successUrl = route('transfer.success', $booking->booking_ref);
 
         if ($request->ajax() || $request->wantsJson()) {
@@ -423,21 +423,6 @@ class TransferController extends Controller
         $booking = TransferBooking::with(['pickupSpot', 'dropoffSpot', 'transferRoute.tradingCountry'])->where('booking_ref', $ref)->firstOrFail();
 
         return view('frontend.transfer-success', compact('booking'));
-    }
-
-    public function transferPdf(string $ref)
-    {
-        $booking = TransferBooking::with(['pickupSpot', 'dropoffSpot', 'transferRoute.tradingCountry', 'vehicle'])->where('booking_ref', $ref)->firstOrFail();
-
-        $logo = Setting::get('site_logo');
-        $siteName = Setting::get('site_name', 'HolidayKart');
-        $email = Setting::get('contact_email', 'info@holidaykart.com');
-        $phone = Setting::get('contact_phone', '+916289684135');
-        $address = Setting::get('contact_address', 'Jaipur, Rajasthan, India');
-
-        $pdf = Pdf::loadView('pdf.transfer-ticket', compact('booking', 'logo', 'siteName', 'email', 'phone', 'address'));
-
-        return $pdf->stream($booking->booking_ref.'.pdf');
     }
 
     private function transferValidationFail(Request $request, array $errors)

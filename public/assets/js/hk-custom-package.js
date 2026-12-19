@@ -90,6 +90,9 @@
 
   if (!els.stepEnquiry || !els.cityTpl || !els.tpl || !els.createEnquiry || !els.paxTrigger) return;
 
+  // "Pay Now" or "Book Now", depending on whether online payment is on.
+  var bookNowLabel = els.bookNow ? els.bookNow.innerHTML : '';
+
   var PAX_LIMITS = {
     adults: { min: 1, max: 30 },
     children: { min: 0, max: 30 },
@@ -1704,7 +1707,7 @@
   function resetInquiryButton() {
     if (els.addCart) els.addCart.innerHTML = '<i class="bi bi-send"></i> Send Enquiry';
     if (els.saveContinue) els.saveContinue.innerHTML = '<i class="bi bi-bookmark-check"></i> Save and Continue';
-    if (els.bookNow) els.bookNow.innerHTML = '<i class="bi bi-calendar-check"></i> Book Now';
+    if (els.bookNow) els.bookNow.innerHTML = bookNowLabel;
     updateSummary();
     autosavePaused = false;
     scheduleAutosave();
@@ -2119,7 +2122,7 @@
       showError('Booking is not configured. Please refresh the page.');
       return;
     }
-    postPackageAction(bookUrl, packagePayload(), els.bookNow, 'Booking…')
+    postPackageAction(bookUrl, packagePayload(), els.bookNow, 'Please wait…')
       .then(function (result) {
         if (result.ok && result.data && result.data.success && result.data.redirect) {
           window.location.href = result.data.redirect;

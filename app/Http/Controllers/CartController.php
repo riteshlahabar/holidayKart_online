@@ -13,6 +13,7 @@ use App\Models\TravelPackage;
 use App\Services\BookingService;
 use App\Services\RazorpayService;
 use App\Services\TransferBookingService;
+use App\Support\BookingPdfAccess;
 use App\Support\CurrencyFormatter;
 use App\Support\IndianStates;
 use App\Support\TransferBookingRules;
@@ -1561,6 +1562,7 @@ class CartController extends Controller
 
         // Clear Cart
         session()->forget('cart');
+        BookingPdfAccess::remember(...array_column($createdBookings, 'ref'));
 
         // Flash message with transaction points info
         if ($pointsEnabled && $loggedInCustomer) {

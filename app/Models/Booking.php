@@ -116,6 +116,11 @@ class Booking extends Model
         });
     }
 
+    public function isCustomPackage(): bool
+    {
+        return ! empty($this->activity_meta['is_custom']);
+    }
+
     public function package()
     {
         return $this->belongsTo(TravelPackage::class, 'package_id');

@@ -40,6 +40,7 @@
                                             <div class="text-muted fw-bold">
                                                 Ref: {{ $b['ref'] }}
                                             </div>
+                                            <a href="{{ route(($b['type'] ?? '') === 'transfer' ? 'transfer.pdf' : 'booking.pdf', $b['ref']) }}" target="_blank" rel="noopener" class="btn btn-sm btn-outline-primary"><i class="bi bi-file-earmark-pdf me-1"></i>Download PDF</a>
                                             @if(empty($paymentSuccess) && \App\Services\RazorpayService::isEnabled() && auth('customer')->check())
                                                 @if(($b['type'] ?? '') === 'package')
                                                     <a href="{{ route('user.pay.booking', $b['ref']) }}" class="btn btn-sm btn-primary">Pay now</a>

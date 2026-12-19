@@ -132,7 +132,7 @@
                     <td class="details-value">{{ $booking->persons }} adults/children</td>
                 </tr>
                 <tr>
-                    <td class="details-label">Amount Paid</td>
+                    <td class="details-label">{{ \App\Support\BookingPriceSummary::totalLabel($booking) }}</td>
                     <td class="details-value" style="font-weight: bold; color: #0b132b;">{{ \App\Support\CurrencyFormatter::formatForBooking($booking, $booking->total_amount) }}</td>
                 </tr>
             </table>

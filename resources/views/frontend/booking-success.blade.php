@@ -71,7 +71,7 @@
                             @endif
                         </div>
 
-                        @if(\App\Services\RazorpayService::isEnabled() && strtolower((string) $booking->payment_status) !== 'paid' && auth('customer')->check())
+                        @if(\App\Services\RazorpayService::isEnabled() && strtolower((string) $booking->payment_status) !== 'paid' && auth('customer')->check() && ! $booking->isCustomPackage())
                             <div class="mb-4">
                                 <a href="{{ route('user.pay.booking', $booking->booking_id) }}" class="primary-btn1">
                                     <span>Pay now with Razorpay</span>
@@ -103,6 +103,9 @@
                                 <span><i class="bi bi-house me-2"></i>Back to Home</span>
                                 <span><i class="bi bi-house me-2"></i>Back to Home</span>
                             </a>
+                            @if(\App\Support\BookingPdfAccess::canDownload($booking))
+                            <a href="{{ route('booking.pdf', $booking->booking_id) }}" target="_blank" rel="noopener" class="btn btn-outline-primary d-inline-flex align-items-center"><i class="bi bi-file-earmark-pdf me-1"></i>Download PDF</a>
+                            @endif
                             <a href="https://wa.me/{{ preg_replace('/[^0-9]/', '', \App\Models\Setting::get('contact_phone', '+916289684135')) }}?text={{ urlencode('Hi, I just made a booking #' . $booking->booking_id . ' for ' . ($booking->package->title ?? 'a package') . '. Please confirm.') }}" target="_blank" class="btn btn-success">
                                 <i class="bi bi-whatsapp me-2"></i>WhatsApp Us
                             </a>

@@ -8,7 +8,7 @@ use App\Models\Setting;
 use App\Models\TransferBooking;
 use App\Services\PaymentCheckoutService;
 use App\Services\RazorpayService;
-use App\Support\CurrencyFormatter;
+use App\Support\BookingPdfAccess;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Log;
@@ -151,6 +151,7 @@ class RazorPayController extends Controller
             if ($session->type === PaymentSession::TYPE_CART) {
                 $result = $this->paymentCheckoutService->fulfillCartSession($session);
                 session()->forget('cart');
+                BookingPdfAccess::remember(...array_column($result['created'], 'ref'));
 
                 return view('frontend.cart-success', [
                     'createdBookings' => $result['created'],
@@ -160,10 +161,9 @@ class RazorPayController extends Controller
                 ]);
             }
 
-            $booking = $this->paymentCheckoutService->fulfillBookingSession($session);
+            $this->paymentCheckoutService->fulfillBookingSession($session);
 
-            return redirect()
-                ->route('payment.razorpay.success', ['uuid' => $session->uuid])
+            return $this->redirectAfterSuccess($session)
                 ->with('success', 'Payment successful! Your booking is confirmed.');
         } catch (SignatureVerificationError $e) {
             Log::error('Razorpay signature failed: '.$e->getMessage());
@@ -188,6 +188,11 @@ class RazorPayController extends Controller
         if ($session && $session->isPending()) {
             $session->status = PaymentSession::STATUS_CANCELLED;
             $session->save();
+        }
+
+        // Guests have no My Bookings page, so return them to the booking they just made.
+        if ($session && ! Auth::guard('customer')->check() && ($booking = $this->customBooking($session))) {
+            return redirect()->route('booking.success', $booking->booking_id);
         }
 
         if ($session && in_array($session->type, [PaymentSession::TYPE_BOOKING, PaymentSession::TYPE_TRANSFER], true)) {
@@ -225,33 +230,10 @@ class RazorPayController extends Controller
             return redirect()->route('user.bookings')->with('success', 'This booking is already paid.');
         }
 
-        $baseCurrency = $booking->package
-            ? CurrencyFormatter::codeForPackage($booking->package)
-            : 'INR';
-
-        $amount = RazorpayService::amountInInr((float) $booking->total_amount, $baseCurrency);
-
-        if ($amount < 1) {
+        $session = $this->paymentCheckoutService->startBookingPayment($booking);
+        if (! $session) {
             return back()->withErrors('Nothing to pay for this booking.');
         }
-
-        $session = PaymentSession::create([
-            'type' => PaymentSession::TYPE_BOOKING,
-            'amount' => $amount,
-            'currency' => 'INR',
-            'status' => PaymentSession::STATUS_PENDING,
-            'booking_id' => $booking->id,
-            'customer_id' => $customer?->id,
-            'customer_name' => $booking->customer_name,
-            'customer_email' => $booking->email,
-            'customer_phone' => $booking->phone,
-            'cart_payload' => [
-                'title' => $booking->package?->title ?? 'Package booking',
-                'ref' => $booking->booking_id,
-                'base_currency' => $baseCurrency,
-                'base_amount' => (float) $booking->total_amount,
-            ],
-        ]);
 
         return redirect()->route('payment.razorpay.show', ['uuid' => $session->uuid]);
     }
@@ -306,6 +288,7 @@ class RazorPayController extends Controller
     {
         if ($session->type === PaymentSession::TYPE_CART) {
             $created = $session->cart_payload['created_bookings'] ?? [];
+            BookingPdfAccess::remember(...array_column($created, 'ref'));
 
             return view('frontend.cart-success', [
                 'createdBookings' => $created,
@@ -315,7 +298,18 @@ class RazorPayController extends Controller
             ]);
         }
 
+        if ($booking = $this->customBooking($session)) {
+            return redirect()->route('booking.success', $booking->booking_id);
+        }
+
         return redirect()->route('payment.razorpay.success', ['uuid' => $session->uuid]);
+    }
+
+    private function customBooking(PaymentSession $session): ?Booking
+    {
+        $booking = $session->type === PaymentSession::TYPE_BOOKING ? Booking::find($session->booking_id) : null;
+
+        return $booking?->isCustomPackage() ? $booking : null;
     }
 
     private function customerOwnsPackageBooking($customer, Booking $booking): bool

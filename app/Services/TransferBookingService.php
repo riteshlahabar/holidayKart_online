@@ -7,6 +7,7 @@ use App\Models\Setting;
 use App\Models\TransferBooking;
 use App\Models\TransferRoute;
 use App\Models\TransferVehicle;
+use App\Support\BookingPdfAccess;
 use App\Support\CurrencyFormatter;
 use App\Support\QuoteDisplayRounding;
 use Carbon\Carbon;
@@ -162,7 +163,7 @@ class TransferBookingService
             $result['phone'] = $textResult['phone'] ?: $phone;
 
             if ($textResult['success']) {
-                $pdfUrl = url(route('transfer.pdf', ['booking_ref' => $booking->booking_ref], false));
+                $pdfUrl = BookingPdfAccess::signedUrl($booking);
                 $fileName = "transfer_{$booking->booking_ref}.pdf";
                 $caption = "Transfer Confirmation Ticket - #{$booking->booking_ref}";
                 $pdfResult = WhatsappService::sendPdfDetailed($phone, $pdfUrl, $fileName, $caption);

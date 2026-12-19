@@ -7,6 +7,8 @@ use App\Models\Coupon;
 use App\Models\Customer;
 use App\Models\PaymentSession;
 use App\Models\TransferBooking;
+use App\Support\CurrencyFormatter;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 
@@ -85,6 +87,34 @@ class PaymentCheckoutService
                 'email' => $session->customer_email ?? '',
             ];
         });
+    }
+
+    public function startBookingPayment(Booking $booking): ?PaymentSession
+    {
+        $baseCurrency = CurrencyFormatter::codeForBooking($booking);
+        $amount = RazorpayService::amountInInr((float) $booking->total_amount, $baseCurrency);
+
+        if ($amount < 1) {
+            return null;
+        }
+
+        return PaymentSession::create([
+            'type' => PaymentSession::TYPE_BOOKING,
+            'amount' => $amount,
+            'currency' => 'INR',
+            'status' => PaymentSession::STATUS_PENDING,
+            'booking_id' => $booking->id,
+            'customer_id' => Auth::guard('customer')->id(),
+            'customer_name' => $booking->customer_name,
+            'customer_email' => $booking->email,
+            'customer_phone' => $booking->phone,
+            'cart_payload' => [
+                'title' => $booking->package?->title ?? 'Package booking',
+                'ref' => $booking->booking_id,
+                'base_currency' => $baseCurrency,
+                'base_amount' => (float) $booking->total_amount,
+            ],
+        ]);
     }
 
     public function fulfillBookingSession(PaymentSession $session): Booking|TransferBooking

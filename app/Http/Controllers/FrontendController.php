@@ -15,9 +15,9 @@ use App\Repositories\Contracts\DestinationRepositoryInterface;
 use App\Repositories\Contracts\HotelRepositoryInterface;
 use App\Repositories\Contracts\PackageRepositoryInterface;
 use App\Services\BookingService;
+use App\Support\BookingPdfAccess;
 use App\Support\IndianStates;
 use App\Support\PageSettings;
-use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Mail;
@@ -544,6 +544,7 @@ class FrontendController extends Controller
         unset($data['booking_for_other']);
 
         $booking = $this->bookingService->createBooking($data);
+        BookingPdfAccess::remember($booking->booking_id);
 
         return redirect()->route('booking.success', ['id' => $booking->booking_id])
             ->with('success', 'Booking initiated successfully!');
@@ -554,20 +555,5 @@ class FrontendController extends Controller
         $booking = Booking::with('package.tradingCountry')->where('booking_id', $bookingId)->firstOrFail();
 
         return view('frontend.booking-success', compact('booking'));
-    }
-
-    public function bookingPdf($bookingId)
-    {
-        $booking = Booking::with('package')->where('booking_id', $bookingId)->firstOrFail();
-
-        $logo = Setting::get('site_logo');
-        $siteName = Setting::get('site_name', 'HolidayKart');
-        $email = Setting::get('contact_email', 'info@holidaykart.com');
-        $phone = Setting::get('contact_phone', '+916289684135');
-        $address = Setting::get('contact_address', 'Jaipur, Rajasthan, India');
-
-        $pdf = Pdf::loadView('pdf.booking-ticket', compact('booking', 'logo', 'siteName', 'email', 'phone', 'address'));
-
-        return $pdf->stream($booking->booking_id.'.pdf');
     }
 }

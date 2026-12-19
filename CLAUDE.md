@@ -95,5 +95,6 @@ The setting `frontend_theme` (`modern` / `classic`) selects the homepage view an
 ## Conventions
 
 - Bump the `?v=N` query string on every `asset()` include of a JS/CSS file you change; browsers cache them otherwise. The same file can be included from several views.
+- Ticket PDFs are built only by `BookingPdfService` (website, email and WhatsApp share it). Access goes through `BookingPdfAccess`: use `signedUrl()` for links sent to customers and `remember()` after creating a booking, because a plain reference URL needs the owner, staff or the session that booked.
 - Uploads go to `public/uploads/` (no `storage:link`) and are recorded as relative paths. Render images with `MediaUrl::publicUrl()`.
 - The web root is the project root: `.htaccess` rewrites into `public/`. The `database/*.sql` files are older manual snapshots; use the migrations for the current schema.
