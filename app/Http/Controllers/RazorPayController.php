@@ -59,19 +59,25 @@ class RazorPayController extends Controller
             ->firstOrFail();
 
         try {
-            $order = RazorpayService::createOrder(
-                (float) $session->amount,
-                'ps_'.$session->id
-            );
+            // One order per session: verify() only accepts this order, so a retry
+            // must not replace an order the customer may already be paying.
+            if (! $session->razorpay_order_id) {
+                $order = RazorpayService::createOrder(
+                    (float) $session->amount,
+                    'ps_'.$session->id
+                );
 
-            $session->razorpay_order_id = $order['id'];
-            $session->save();
+                PaymentSession::whereKey($session->id)
+                    ->whereNull('razorpay_order_id')
+                    ->update(['razorpay_order_id' => $order['id']]);
+                $session->refresh();
+            }
 
             return response()->json([
                 'status' => true,
-                'order_id' => $order['id'],
-                'amount' => $order['amount'],
-                'currency' => $order['currency'],
+                'order_id' => $session->razorpay_order_id,
+                'amount' => (int) round(((float) $session->amount) * 100),
+                'currency' => 'INR',
                 'key' => RazorpayService::publicKey(),
                 'name' => $session->customer_name,
                 'email' => $session->customer_email,
@@ -101,6 +107,13 @@ class RazorPayController extends Controller
 
         if ($session->isPaid()) {
             return $this->redirectAfterSuccess($session);
+        }
+
+        // A valid signature only proves the payment is real, not that it was made for this session.
+        if (! hash_equals((string) $session->razorpay_order_id, $data['razorpay_order_id'])) {
+            Log::warning("Razorpay order mismatch for session {$session->uuid}");
+
+            return redirect()->route('cart')->withErrors('This payment does not match your booking. Please contact support.');
         }
 
         try {

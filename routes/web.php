@@ -37,10 +37,7 @@ use App\Http\Controllers\Vendor\VendorPanelController;
 use App\Models\BlogPost;
 use App\Models\Destination;
 use App\Models\Hotel;
-use App\Models\Setting;
 use App\Models\TravelPackage;
-use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Route;
 
 // 1. Frontend Public Routes
@@ -247,41 +244,6 @@ Route::get('/sitemap.xml', function () {
 
     return response($content, 200)->header('Content-Type', 'text/xml');
 })->name('sitemap');
-
-// 5. Shared Hosting cPanel Deployment Utility Route (Maintenance tool)
-Route::get('/admin/system/deploy', function (Request $request) {
-    if ($request->get('token') !== 'HolidayKartDeploySecretToken2026') {
-        abort(403, 'Unauthorized.');
-    }
-
-    $action = $request->get('action');
-
-    switch ($action) {
-        case 'migrate':
-            Artisan::call('migrate --force');
-
-            return 'Migration successful:<pre>'.Artisan::output().'</pre>';
-        case 'seed':
-            Artisan::call('db:seed --force');
-
-            return 'Seeding successful:<pre>'.Artisan::output().'</pre>';
-        case 'clear-cache':
-            Artisan::call('config:clear');
-            Artisan::call('cache:clear');
-            Artisan::call('view:clear');
-            Artisan::call('route:clear');
-
-            return 'Caches cleared successfully.';
-        case 'check-key':
-            return 'Current API Key: '.Setting::get('whatsapp_api_key');
-        case 'set-key':
-            Setting::set('whatsapp_api_key', 'tk_live_45688d7789553224f6bc347b806abc75');
-
-            return 'API Key updated to: '.Setting::get('whatsapp_api_key');
-        default:
-            return 'Deploy Route Active. Actions: migrate, seed, clear-cache, check-key, set-key.';
-    }
-})->name('admin.deploy');
 
 // Vendor Panel Routes
 Route::prefix('vendor')->group(function () {
